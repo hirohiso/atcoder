@@ -18,7 +18,7 @@ public class LoopMain {
  * loop{
  * int[N][N]
  * }
- * Hash系もメモリ確保が走るよ
+ * Hash系もメモリ確保…が走るよ
  * <p>
  * <p>
  * - 二分探索(lowerBound upperBound

@@ -1,29 +1,3 @@
-/**
- * This is free and unencumbered software released into the public domain.
- *
- * Anyone is free to copy, modify, publish, use, compile, sell, or
- * distribute this software, either in source code form or as a compiled
- * binary, for any purpose, commercial or non-commercial, and by any
- * means.
- *
- * In jurisdictions that recognize copyright laws, the author or authors
- * of this software dedicate any and all copyright interest in the
- * software to the public domain. We make this dedication for the benefit
- * of the public at large and to the detriment of our heirs and
- * successors. We intend this dedication to be an overt act of
- * relinquishment in perpetuity of all present and future rights to this
- * software under copyright law.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
- * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
- * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
- * IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
- * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- * OTHER DEALINGS IN THE SOFTWARE.
- *
- * For more information, please refer to <http://unlicense.org/>
- */
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
@@ -33,6 +7,10 @@ import java.util.function.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+/***
+ * テンプレート管理リポジトリ
+ *　<a href="https://github.com/hirohiso/atcoder">...</a>
+ */
 @SuppressWarnings("unchecked")
 public class Main {
     private final PrintWriter pw;
@@ -56,14 +34,48 @@ public class Main {
 
     private void solve() {
         var N = ni();
+        var An = nla(N);
+        var acc = foldl(An, Long::sum, () -> 0L, true);
+
+        record MinMax(long min, long max) {
+        }
+        ;
+
+        var lminmax = new MinMax[N + 1];
+        var rminmax = new MinMax[N + 1];
+        lminmax[0] = new MinMax(0, 0);
+        rminmax[N] = new MinMax(acc[N], acc[N]);
+        for (int i = 1; i < acc.length; i++) {
+            var nmin = Math.min(lminmax[i - 1].min, acc[i]);
+            var nmax = Math.max(lminmax[i - 1].max, acc[i]);
+            var temp = new MinMax(nmin, nmax);
+            lminmax[i] = temp;
+        }
+
+        for (int i = N - 1; i >= 0; i--) {
+            var nmin = Math.min(rminmax[i + 1].min, acc[i + 1]);
+            var nmax = Math.max(rminmax[i + 1].max, acc[i + 1]);
+            var temp = new MinMax(nmin, nmax);
+            rminmax[i] = temp;
+        }
+
+
+        var ans = lminmax[N].max - lminmax[N].min + 1;
+        for (int i = 0; i < N; i++) {
+            var left = lminmax[i];
+            var right = rminmax[i];
+
+            var offset = -(An[i] * 2);
+            var min = Math.min(left.min, right.min + offset);
+            var max = Math.max(left.max, right.max + offset);
+
+            ans = Math.max(ans, max - min + 1);
+        }
+        pw.println(ans);
     }
 
 
-    /**
-     * 以下ライブラリ貼り付けエリア
-     * 出典:
-     * https://github.com/hirohiso/competive-lib
-     */
+    //ここまで
 
 
     record TPair<S, T>(S a, T b) {
@@ -113,97 +125,48 @@ public class Main {
         if (!debug) {
             return;
         }
-        System.err.println(x);
+        if (x instanceof Object[][] arr) {
+            for (int i = 0; i < arr.length; i++) {
+                System.err.println(Arrays.toString(arr[i]));
+            }
+        } else if (x instanceof int[][] arr) {
+            for (int i = 0; i < arr.length; i++) {
+                System.err.println(Arrays.toString(arr[i]));
+            }
+        } else if (x instanceof long[][] arr) {
+            for (int i = 0; i < arr.length; i++) {
+                System.err.println(Arrays.toString(arr[i]));
+            }
+        } else if (x instanceof double[][] arr) {
+            for (int i = 0; i < arr.length; i++) {
+                System.err.println(Arrays.toString(arr[i]));
+            }
+        } else if (x instanceof boolean[][] arr) {
+            for (int i = 0; i < arr.length; i++) {
+                System.err.println(Arrays.toString(arr[i]));
+            }
+        } else if (x instanceof Object[] arr) {
+            System.err.println(Arrays.toString(arr));
+        } else if (x instanceof int[] arr) {
+            System.err.println(Arrays.toString(arr));
+        } else if (x instanceof long[] arr) {
+            System.err.println(Arrays.toString(arr));
+        } else if (x instanceof double[] arr) {
+            System.err.println(Arrays.toString(arr));
+        } else if (x instanceof boolean[] arr) {
+            System.err.println(Arrays.toString(arr));
+        } else {
+            System.err.println(x);
+        }
+
     }
 
     private static void debug(String format, Object... x) {
         if (!debug) {
             return;
         }
-        System.err.println(String.format(format, x));
+        System.err.printf((format) + "%n", x);
     }
-
-    private static void debugArray(int[][] arr) {
-        if (!debug) {
-            return;
-        }
-        for (int i = 0; i < arr.length; i++) {
-            debugArray(arr[i]);
-        }
-    }
-
-    private static void debugArray(double[][] arr) {
-        if (!debug) {
-            return;
-        }
-        for (int i = 0; i < arr.length; i++) {
-            debugArray(arr[i]);
-        }
-    }
-
-    private static void debugArray(char[][] arr) {
-        if (!debug) {
-            return;
-        }
-        for (int i = 0; i < arr.length; i++) {
-            debug(new String(arr[i]));
-        }
-    }
-
-    private static void debugArray(long[][] arr) {
-        if (!debug) {
-            return;
-        }
-        for (int i = 0; i < arr.length; i++) {
-            debugArray(arr[i]);
-        }
-    }
-
-
-    private static void debugArray(int[] arr) {
-        if (!debug) {
-            return;
-        }
-        debug(Arrays.toString(arr));
-    }
-
-    private static void debugArray(double[] arr) {
-        if (!debug) {
-            return;
-        }
-        debug(Arrays.toString(arr));
-    }
-
-    private static <T> void debugArray(T[] arr) {
-        if (!debug) {
-            return;
-        }
-        debug(Arrays.toString(arr));
-    }
-
-    private static void debugArray(long[] arr) {
-        if (!debug) {
-            return;
-        }
-        debug(Arrays.toString(arr));
-    }
-
-    private static void debugArray(boolean[] arr) {
-        if (!debug) {
-            return;
-        }
-        debug(Arrays.toString(arr));
-    }
-
-    private static void debugArray(boolean[][] arr) {
-        if (!debug) {
-            return;
-        }
-        for (int i = 0; i < arr.length; i++) {
-            debugArray(arr[i]);
-        }
-    }
-
 
     static long modInv(long a, long m) {
         var result = 1L;
@@ -325,10 +288,10 @@ public class Main {
     }
 
 
-    private int[] foldl(int[] arr, IntBinaryOperator o, IntSupplier e, boolean containZero) {
+    private int[] foldl(int[] arr, IntBinaryOperator o, IntSupplier e, boolean addIe) {
         var init = e.getAsInt();
         int[] result;
-        if (containZero) {
+        if (addIe) {
             result = new int[arr.length + 1];
             result[0] = init;
         } else {
@@ -336,15 +299,15 @@ public class Main {
             result[0] = arr[0];
         }
         for (int i = 1; i < result.length; i++) {
-            result[i] = o.applyAsInt(result[i - 1], arr[containZero ? i - 1 : i]);
+            result[i] = o.applyAsInt(result[i - 1], arr[addIe ? i - 1 : i]);
         }
         return result;
     }
 
-    private int[] foldr(int[] arr, IntBinaryOperator o, IntSupplier e, boolean containZero) {
+    private int[] foldr(int[] arr, IntBinaryOperator o, IntSupplier e, boolean addIe) {
         var init = e.getAsInt();
         int[] result;
-        if (containZero) {
+        if (addIe) {
             result = new int[arr.length + 1];
             result[arr.length] = init;
         } else {
@@ -352,15 +315,15 @@ public class Main {
             result[arr.length - 1] = arr[arr.length - 1];
         }
         for (int i = result.length - 2; i >= 0; i--) {
-            result[i] = o.applyAsInt(arr[containZero ? i : i + 1], result[i + 1]);
+            result[i] = o.applyAsInt(arr[addIe ? i : i + 1], result[i + 1]);
         }
         return result;
     }
 
-    private long[] foldl(long[] arr, LongBinaryOperator o, LongSupplier e, boolean containZero) {
+    private long[] foldl(long[] arr, LongBinaryOperator o, LongSupplier e, boolean addIe) {
         var init = e.getAsLong();
         long[] result;
-        if (containZero) {
+        if (addIe) {
             result = new long[arr.length + 1];
             result[0] = init;
         } else {
@@ -368,15 +331,15 @@ public class Main {
             result[0] = arr[0];
         }
         for (int i = 1; i < result.length; i++) {
-            result[i] = o.applyAsLong(result[i - 1], arr[containZero ? i - 1 : i]);
+            result[i] = o.applyAsLong(result[i - 1], arr[addIe ? i - 1 : i]);
         }
         return result;
     }
 
-    private long[] foldr(long[] arr, LongBinaryOperator o, LongSupplier e, boolean containZero) {
+    private long[] foldr(long[] arr, LongBinaryOperator o, LongSupplier e, boolean addIe) {
         var init = e.getAsLong();
         long[] result;
-        if (containZero) {
+        if (addIe) {
             result = new long[arr.length + 1];
             result[arr.length] = init;
         } else {
@@ -384,7 +347,7 @@ public class Main {
             result[arr.length - 1] = arr[arr.length - 1];
         }
         for (int i = result.length - 2; i >= 0; i--) {
-            result[i] = o.applyAsLong(arr[containZero ? i : i + 1], result[i + 1]);
+            result[i] = o.applyAsLong(arr[addIe ? i : i + 1], result[i + 1]);
         }
         return result;
     }
@@ -436,6 +399,14 @@ public class Main {
         }
         return x;
     }
+
+    private ArrayList<ArrayList<Integer>> getLists(int n) {
+        var arr = new ArrayList<ArrayList<Integer>>();
+        for (int i = 0; i < n; i++) {
+            arr.add(new ArrayList<>());
+        }
+        return arr;
+    }
 //----------------------
 
 
@@ -450,19 +421,10 @@ public class Main {
      * @return<b>int</b> ： 探索した値以上で、先頭になるインデクス
      */
     public static int lowerBound(final long[] arr, final long value) {
-        int low = 0;
-        int high = arr.length;
-        int mid;
-        while (low < high) {
-            mid = ((high - low) >>> 1) + low;
-            if (arr[mid] < value) {
-                low = mid + 1;
-            } else {
-                high = mid;
-            }
-        }
-        return low;
+        LongPredicate test = (t) -> t <= value;
+        return binarySearch(arr, test);
     }
+
 
     /**
      * <h1>指定した値より大きい先頭のインデクスを返す</h1>
@@ -473,12 +435,17 @@ public class Main {
      * @return<b>int</b> ： 探索した値より上で、先頭になるインデクス
      */
     public static int upperBound(final long[] arr, final long value) {
+        LongPredicate test = (t) -> t < value;
+        return binarySearch(arr, test);
+    }
+
+    private static int binarySearch(final long[] arr, LongPredicate test) {
         int low = 0;
         int high = arr.length;
         int mid;
         while (low < high) {
             mid = ((high - low) >>> 1) + low;
-            if (arr[mid] <= value) {
+            if (test.test(arr[mid])) {
                 low = mid + 1;
             } else {
                 high = mid;
