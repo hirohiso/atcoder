@@ -2,6 +2,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.io.PrintWriter;
+import java.lang.classfile.instruction.NopInstruction;
 import java.util.*;
 import java.util.function.*;
 import java.util.stream.Collectors;
@@ -34,49 +35,16 @@ public class Main {
 
     private void solve() {
         var N = ni();
-        var An = nla(N);
-        var acc = foldl(An, Long::sum, () -> 0L, true);
-
-        record MinMax(long min, long max) {
-        }
-        ;
-
-        var lminmax = new MinMax[N + 1];
-        var rminmax = new MinMax[N + 1];
-        lminmax[0] = new MinMax(0, 0);
-        rminmax[N] = new MinMax(acc[N], acc[N]);
-        for (int i = 1; i < acc.length; i++) {
-            var nmin = Math.min(lminmax[i - 1].min, acc[i]);
-            var nmax = Math.max(lminmax[i - 1].max, acc[i]);
-            var temp = new MinMax(nmin, nmax);
-            lminmax[i] = temp;
-        }
-
-        for (int i = N - 1; i >= 0; i--) {
-            var nmin = Math.min(rminmax[i + 1].min, acc[i + 1]);
-            var nmax = Math.max(rminmax[i + 1].max, acc[i + 1]);
-            var temp = new MinMax(nmin, nmax);
-            rminmax[i] = temp;
-        }
-
-
-        var ans = lminmax[N].max - lminmax[N].min + 1;
-        for (int i = 0; i < N; i++) {
-            var left = lminmax[i];
-            var right = rminmax[i];
-
-            var offset = -(An[i] * 2);
-            var min = Math.min(left.min, right.min + offset);
-            var max = Math.max(left.max, right.max + offset);
-
-            ans = Math.max(ans, max - min + 1);
-        }
-        pw.println(ans);
     }
 
 
-    //ここまで
+    /**
+     * 以下ライブラリ貼り付けエリア
+     * 出典:
+     * <a href="https://github.com/hirohiso/competive-lib">...</a>
+     */
 
+    //ここまで
 
     record TPair<S, T>(S a, T b) {
     }

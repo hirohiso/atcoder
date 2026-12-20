@@ -7,6 +7,8 @@
 #   ./runner.sh --skip-gen   # cases/ の既存入力をそのまま使う
 #   ./runner.sh --seed 42    # 生成を再現可能にする
 #   ./runner.sh --all        # 最初の不一致で止めずに最後まで実行
+#   ./runner.sh --timeout 5  # 1 実行あたりの制限秒数（既定 10 秒）
+#   ./runner.sh --preview -n 3  # ファイルを変更せず入力を確認
 #
 # 出力が食い違ったケースは failures/ に入力・両者の出力を残す。
 # コンパイル・実行は JDK 24（build.gradle の toolchain と同じ）を使う。
@@ -31,8 +33,8 @@ readonly NAIVE_CLASS="${NAIVE_CLASS:-Naive}"
 # 使う JDK のメジャーバージョン。build.gradle の toolchain と揃えている。
 readonly JAVA_VERSION="${JAVA_VERSION:-24}"
 
-count=100
-seed=""
+generator_args=()
+preview=false
 skip_gen=false
 stop_on_first=true
 timeout_sec=10
@@ -51,20 +53,35 @@ trap cleanup EXIT
 # 冒頭のコメントブロック（シバン以降）をそのままヘルプとして表示する
 usage() {
     awk 'NR > 1 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"
+    echo
+    echo "生成用の引数もそのまま指定できます（-o / --out-dir は main.py 専用）。"
+    (cd "${SCRIPT_DIR}" && uv run --quiet main.py --help)
 }
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            -n|--count) count="$2"; shift 2 ;;
-            --seed)     seed="$2"; shift 2 ;;
             --skip-gen) skip_gen=true; shift ;;
             --all)      stop_on_first=false; shift ;;
-            --timeout)  timeout_sec="$2"; shift 2 ;;
+            --timeout)
+                if [[ $# -lt 2 || ! "$2" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+                    echo "--timeout には秒数を指定してください" >&2
+                    exit 2
+                fi
+                timeout_sec="$2"; shift 2 ;;
             -h|--help)  usage; exit 0 ;;
-            *)          echo "不明な引数: $1" >&2; usage >&2; exit 2 ;;
+            -o*|--out-dir|--out-dir=*)
+                echo "runner.sh の入力先は cases/ 固定です。出力先の指定には main.py を使ってください" >&2
+                exit 2 ;;
+            --preview)  preview=true; generator_args+=("$1"); shift ;;
+            *)          generator_args+=("$1"); shift ;;
         esac
     done
+    if [[ "${skip_gen}" == true && ${#generator_args[@]} -gt 0 ]]; then
+        echo "--skip-gen と入力生成用の引数は併用できません" >&2
+        exit 2
+    fi
+    generator_args+=(--out-dir "${CASES_DIR}")
 }
 
 # JAVA_VERSION の JDK を探して javac / java のパスを決める。
@@ -107,12 +124,7 @@ resolve_timeout_cmd() {
 }
 
 generate_inputs() {
-    echo "==> 入力を生成中 (${count} 件)"
-    local args=(--count "${count}" --out-dir "${CASES_DIR}")
-    if [[ -n "${seed}" ]]; then
-        args+=(--seed "${seed}")
-    fi
-    (cd "${SCRIPT_DIR}" && uv run --quiet main.py "${args[@]}")
+    (cd "${SCRIPT_DIR}" && uv run --quiet main.py "${generator_args[@]}")
 }
 
 compile_sources() {
@@ -157,20 +169,24 @@ check_case() {
     expected="${work_dir}/${name}.expected"
     actual="${work_dir}/${name}.actual"
 
-    status=ok
+    status=""
     run_class "${NAIVE_CLASS}" "${input}" "${expected}" || status="${NAIVE_CLASS} が異常終了"
     run_class "${FAST_CLASS}" "${input}" "${actual}" || status="${FAST_CLASS} が異常終了"
 
-    if [[ "${status}" == ok ]] && diff -q "${expected}" "${actual}" >/dev/null; then
+    if [[ -z "${status}" ]] && diff -q "${expected}" "${actual}" >/dev/null; then
         return 0
     fi
 
-    report_failure "${name}" "${input}" "${expected}" "${actual}" "${status}"
+    report_failure "${name}" "${input}" "${expected}" "${actual}" "${status:-出力が異なります}"
     return 1
 }
 
 main() {
     parse_args "$@"
+    if [[ "${preview}" == true ]]; then
+        generate_inputs
+        return
+    fi
     resolve_jdk
     resolve_timeout_cmd
 

@@ -1,7 +1,7 @@
 # hypothesis チートシート（AtCoder ランダムテスト用）
 
 `generator.py` を書き換えるときの手引き。
-掲載しているコードは全て hypothesis 6.165.9 / Python 3.12 で動作確認済み。
+対象は Hypothesis 6.165.9 / Python 3.12。
 
 ---
 
@@ -20,11 +20,12 @@ cases/000001.txt ...
 Main と Naive の出力を diff
 ```
 
-書き換えるのは `generator.py` の 3 箇所だけ。
+書き換えるのは `generator.py` の冒頭。別の問題に切り替える例は [README](README.md#問題を変えるとき) を参照。
 
 | 書き換える場所 | 何を書くか |
 | --- | --- |
-| `Case` | 1 ケースの入力を表す `dataclass` |
+| `Params` | 生成条件と既定値。`max_n: int = 8` と書けば `./runner.sh --max-n 4` で変更できる |
+| `Case` | 1 ケースの型。複数の値を持つなら `dataclass` が便利 |
 | `case_strategy()` | 入力の制約（`1 <= K <= N` など）をコードで表現 |
 | `format_case()` | `Case` → 実際の入力テキスト |
 
@@ -39,8 +40,8 @@ AtCoder の入力はほぼ全部書ける。`draw()` は「この戦略から 1 
 @st.composite
 def case_strategy(draw, params: Params = Params()) -> Case:
     n = draw(st.integers(min_value=1, max_value=params.max_n))
-    k = draw(st.integers(min_value=1, max_value=n))       # ← n に依存できる
-    a = draw(st.lists(st.integers(1, 10**9), min_size=n, max_size=n))
+    k = draw(st.integers(1, n * (n + 1) // 2))  # 区間の個数が上限
+    a = draw(st.lists(st.integers(1, params.max_a), min_size=n, max_size=n))
     return Case(n=n, k=k, a=tuple(a))
 ```
 
@@ -94,7 +95,7 @@ st.integers(1, 10**9).map(str)                     # 先行 0 なしの数字列
 
 ```python
 st.tuples(st.integers(0, 9), st.text("ab", max_size=2))   # 固定長タプル
-st.builds(Case, n=st.integers(1, 5), k=st.integers(1, 5)) # dataclass を直接組む
+st.builds(Case, n=st.just(1), k=st.just(1), a=st.tuples(st.integers(1, 5)))
 st.fixed_dictionaries({"n": st.integers(1, 5)})           # dict
 ```
 
@@ -110,20 +111,21 @@ strategy.flatmap(f)      # 生成値から次の戦略を作る（composite で�
 
 ## 3. AtCoder 頻出レシピ集
 
-すべて動作確認済み。`@st.composite` の中にそのまま貼れる。
+`@st.composite` の中に貼り、各例で使う上限を `Params` に定義する。
+たとえばグリッドなら `max_h: int = 5` と `max_w: int = 5` を追加する。
 
 ### 1 <= K <= N
 
 ```python
-n = draw(st.integers(1, max_n))
+n = draw(st.integers(1, params.max_n))
 k = draw(st.integers(1, n))
 ```
 
 ### 長さ N の配列
 
 ```python
-n = draw(st.integers(1, max_n))
-a = draw(st.lists(st.integers(1, 10**9), min_size=n, max_size=n))
+n = draw(st.integers(1, params.max_n))
+a = draw(st.lists(st.integers(1, params.max_a), min_size=n, max_size=n))
 ```
 
 ### 順列 P（1..N の並べ替え）
@@ -143,7 +145,7 @@ a = [b - a_ for a_, b in zip(bounds, bounds[1:])]   # sum(a) == s
 ### 木（親配列で作れば必ず木になる）
 
 ```python
-n = draw(st.integers(2, max_n))
+n = draw(st.integers(2, params.max_n))
 # 頂点 i+1 の親を 1..i から選ぶ ⇒ 閉路ができない
 edges = [(draw(st.integers(1, i)), i + 1) for i in range(1, n)]
 ```
@@ -151,7 +153,7 @@ edges = [(draw(st.integers(1, i)), i + 1) for i in range(1, n)]
 ### 連結な単純グラフ（木 ＋ 追加辺）
 
 ```python
-n = draw(st.integers(2, max_n))
+n = draw(st.integers(2, params.max_n))
 edges = {(draw(st.integers(1, i)), i + 1) for i in range(1, n)}   # まず全域木
 pairs = [(a, b) for a in range(1, n + 1) for b in range(a + 1, n + 1)]
 edges |= set(draw(st.lists(st.sampled_from(pairs), unique=True)))  # 辺を足す
@@ -161,15 +163,15 @@ edges = sorted(edges)   # 自己ループなし・多重辺なし・連結が保
 ### グリッド H×W
 
 ```python
-h = draw(st.integers(1, max_h))
-w = draw(st.integers(1, max_w))
+h = draw(st.integers(1, params.max_h))
+w = draw(st.integers(1, params.max_w))
 grid = draw(st.lists(st.text(".#", min_size=w, max_size=w), min_size=h, max_size=h))
 ```
 
 ### 区間クエリ 1 <= L <= R <= N
 
 ```python
-q = draw(st.integers(1, max_q))
+q = draw(st.integers(1, params.max_q))
 queries = []
 for _ in range(q):
     l = draw(st.integers(1, n))
@@ -208,9 +210,9 @@ def format_case(case: Case) -> str:
 
 実測値付き。ここを知らないとハマる。
 
-### ① 同じ値を二度作らない
+### ① 指定件数と異なる入力の数
 
-1 回の実行内で hypothesis は重複を避ける。**探索空間が狭いと件数が足りない。**
+Hypothesis の `max_examples` は生成件数の上限。探索空間が狭いと 1 回で作れる件数が少なくなる。
 
 ```
 integers(1, 100)   max_examples=1000 →  100 件（空間が 100 通りしかない）
@@ -218,11 +220,11 @@ integers(1, 10**9) max_examples=1000 → 1000 件
 lists(0..1, 長さ3) max_examples=100  →    8 件（空間が 2^3）
 ```
 
-`generate_cases` はこれを検出して以下のエラーを出す。
-`max_n` / `max_len` / `alphabet` を広げるか `--count` を減らす。
+`generate_cases` は不足分を繰り返し生成するため、重複があり得る。
+今の配列問題で次を実行すると、3 件とも同じ入力になる。
 
-```
-RuntimeError: 100 件生成できませんでした（22 件で停止）。...
+```sh
+./runner.sh --preview -n 3 --max-n 1 --max-a 1
 ```
 
 ### ② サイズは最大値寄りに偏る
@@ -242,7 +244,7 @@ size=10 が 322 件（最頻）、size=0 は 1 件
 「最小値・最大値を厚めに」したいなら自分で混ぜる。
 
 ```python
-n = draw(st.integers(1, max_n) | st.just(1) | st.just(max_n))
+n = draw(st.integers(1, params.max_n) | st.just(1) | st.just(params.max_n))
 ```
 
 ### ④ `filter` は生成効率を落とす
@@ -272,7 +274,8 @@ n = draw(st.integers(1, max_n) | st.just(1) | st.just(max_n))
 ### 戦略が思った入力を作っているか見る
 
 ```sh
-uv run main.py --count 5 --seed 1 && cat cases/*.txt
+./runner.sh --help
+./runner.sh --preview -n 5 --seed 1
 ```
 
 ### Python から直接覗く
@@ -287,14 +290,20 @@ for c in generate_cases(5, random_seed=0):
 
 ### 制約を満たしているかテストする
 
-`tests/test_generator.py` に足す。制約を書いた分だけ安心して戦略をいじれる。
+共通テストは `Params` や `Case` の特定のフィールドに依存しない。
+問題固有の制約も検証する場合は、たとえば次を `tests/test_problem.py` に置き、問題ごとに更新する。
 
 ```python
-@given(case_strategy(Params(max_n=4)))
+from hypothesis import given, settings
+from generator import Params, case_strategy
+
+@given(case_strategy(Params(max_n=4, max_a=10)))
 @settings(max_examples=50, deadline=None)
 def test_生成されたケースは制約を満たす(case):
-    assert 1 <= case.k <= case.n <= 4
-    assert len(case.words) == case.n
+    assert 1 <= case.n <= 4
+    assert 1 <= case.k <= case.n * (case.n + 1) // 2
+    assert len(case.a) == case.n
+    assert all(1 <= x <= 10 for x in case.a)
 ```
 
 ```sh
@@ -325,7 +334,7 @@ java -cp ../out/production/classes Main < failures/000012.in
 
 | エラー | 原因と対処 |
 | --- | --- |
-| `RuntimeError: N 件生成できませんでした` | 探索空間が狭い。`max_n` / `alphabet` を広げるか `--count` を減らす |
+| `unrecognized arguments` | `./runner.sh --help` で今の `Params` に対応する引数を確認する |
 | `Unsatisfiable` | `filter` の条件が厳しすぎる。構成的な作り方に変える |
 | `DeadlineExceeded` | 生成が重い。`@settings(deadline=None)`（`generate_cases` は設定済み） |
 | `FailedHealthCheck` | 1 ケースが大きすぎる／生成が遅い。`max_size` を下げる |

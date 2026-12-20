@@ -21,9 +21,25 @@ public class Naive {
     }
 
     void naive() {
-        var T = fs.ni();
-    }
+        var N = fs.ni();
+        var K = fs.nl();
+        var An = fs.nla(N);
 
+        var pq = new PriorityQueue<Double>();
+        for (int i = 0; i < N; i++) {
+            var sum = 0L;
+            for (int j = i; j < N; j++) {
+                sum += An[j];
+                pq.add(((double) sum) / (j - i + 1));
+            }
+        }
+        System.err.println(pq);
+        var ans = 0.0;
+        while (K-- > 0) {
+            ans = pq.poll();
+        }
+        pw.println((int) Math.floor(ans));
+    }
 
 
     public static void solve(InputStream in, PrintStream out) {
